@@ -21,18 +21,26 @@ export function mapLegacyConnectionsToCanvasConnections(
 ): CanvasConnection[] {
 	const mappedConnections: CanvasConnection[] = [];
 
-	Object.keys(legacyConnections).forEach((fromNodeName) => {
-		const fromId = nodes.find((node) => node.name === fromNodeName)?.id ?? '';
+	// Create a map of node names to node objects for faster lookups
+	const nodesMap = new Map(nodes.map((node) => [node.name, node]));
+
+	for (const fromNodeName of Object.keys(legacyConnections)) {
+		const fromId = nodesMap.get(fromNodeName)?.id ?? '';
 		const fromConnectionTypes = Object.keys(
 			legacyConnections[fromNodeName],
 		) as NodeConnectionType[];
 
-		fromConnectionTypes.forEach((fromConnectionType) => {
+		for (const fromConnectionType of fromConnectionTypes) {
 			const fromPorts = legacyConnections[fromNodeName][fromConnectionType];
-			fromPorts?.forEach((toPorts, fromIndex) => {
-				toPorts?.forEach((toPort) => {
+			if (!fromPorts) continue;
+
+			for (let fromIndex = 0; fromIndex < fromPorts.length; fromIndex++) {
+				const toPorts = fromPorts[fromIndex];
+				if (!toPorts) continue;
+
+				for (const toPort of toPorts) {
 					const toNodeName = toPort.node;
-					const toId = nodes.find((node) => node.name === toNodeName)?.id ?? '';
+					const toId = nodesMap.get(toNodeName)?.id ?? '';
 					const toConnectionType = toPort.type;
 					const toIndex = toPort.index;
 
@@ -76,10 +84,10 @@ export function mapLegacyConnectionsToCanvasConnections(
 							},
 						});
 					}
-				});
-			});
-		});
-	});
+				}
+			}
+		}
+	}
 
 	return mappedConnections;
 }
