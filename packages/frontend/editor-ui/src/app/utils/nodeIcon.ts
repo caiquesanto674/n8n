@@ -15,6 +15,9 @@ import {
 } from 'n8n-workflow';
 import { getThemedValue } from './nodeTypesUtils';
 
+// ⚡ Bolt: Cache for node icon sources to prevent re-computation for static icons.
+const nodeIconSourceCache = new Map<string, NodeIconSource>();
+
 type NodeIconSourceIcon = { type: 'icon'; name: string; color?: string };
 type NodeIconSourceFile = {
 	type: 'file';
@@ -139,7 +142,7 @@ const getIconFromNodeTypeString = (nodeTypeName: string): NodeIconSource | undef
 	return iconUrl ? { type: 'file', src: iconUrl } : undefined;
 };
 
-export function getNodeIconSource(
+function _getNodeIconSource(
 	nodeType: IconNodeType | string | null | undefined,
 	node?: INode | null,
 ): NodeIconSource | undefined {
@@ -186,4 +189,39 @@ export function getNodeIconSource(
 	}
 
 	return undefined;
+}
+
+export function getNodeIconSource(
+	nodeType: IconNodeType | string | null | undefined,
+	node?: INode | null,
+): NodeIconSource | undefined {
+	// ⚡ Bolt: Expressions and node-specific icons can change dynamically, so we don't cache them.
+	// Only cache when no specific `node` instance is provided.
+	if (node) {
+		return _getNodeIconSource(nodeType, node);
+	}
+
+	const themedIcon = getThemedValue(
+		typeof nodeType === 'object' ? nodeType?.icon : null,
+		useUIStore().appliedTheme,
+	);
+	if (isExpression(themedIcon)) {
+		return _getNodeIconSource(nodeType, node);
+	}
+
+	const key = typeof nodeType === 'string' ? nodeType : nodeType?.name;
+	if (!key) {
+		return _getNodeIconSource(nodeType, node);
+	}
+
+	if (nodeIconSourceCache.has(key)) {
+		return nodeIconSourceCache.get(key);
+	}
+
+	const result = _getNodeIconSource(nodeType, node);
+	if (result) {
+		nodeIconSourceCache.set(key, result);
+	}
+
+	return result;
 }
