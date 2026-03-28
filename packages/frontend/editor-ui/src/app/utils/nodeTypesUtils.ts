@@ -57,13 +57,18 @@ export function getActivatableTriggerNodes(nodes: INodeUi[]) {
 	);
 }
 
+// Create a Set from the filter list for O(1) lookups.
+const templatesNodesFilterSet = new Set(TEMPLATES_NODES_FILTER);
+
 export function filterTemplateNodes(nodes: ITemplatesNode[]) {
 	const notCoreNodes = nodes.filter((node: ITemplatesNode) => {
 		return !(node.categories || []).some((category) => category.name === CORE_NODES_CATEGORY);
 	});
 
 	const results = notCoreNodes.length > 0 ? notCoreNodes : nodes;
-	return results.filter((elem) => !TEMPLATES_NODES_FILTER.includes(elem.name));
+
+	// Use Set.has() for efficient O(1) filtering.
+	return results.filter((elem) => !templatesNodesFilterSet.has(elem.name));
 }
 
 export function hasExpressionMapping(value: unknown) {
